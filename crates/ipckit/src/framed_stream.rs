@@ -5,6 +5,7 @@
 //! Unreal, gateways, and CLI tools) where IPC calls must never block a UI thread,
 //! stall on a hung server, or panic inside restricted containers.
 
+#[cfg(windows)]
 use std::collections::VecDeque;
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -867,16 +868,22 @@ mod tests {
         // Primary listener must STILL accept client connections cleanly afterwards!
         let ep_client = primary.endpoint().to_string();
         let server_thread = std::thread::spawn(move || {
-            let mut srv = primary
-                .accept_timeout(Duration::from_secs(2))
-                .expect("primary accept");
-            let line = srv
-                .read_line_timeout(Duration::from_secs(1), DEFAULT_MAX_FRAME_BYTES)
-                .expect("srv read")
-                .expect("srv line");
-            assert_eq!(line, "{\"ping\":1}\n");
-            srv.write_frame_timeout("{\"pong\":1}", Duration::from_secs(1))
-                .expect("srv write");
+            loop {
+                let mut srv = primary
+                    .accept_timeout(Duration::from_secs(2))
+                    .expect("primary accept");
+                let Some(line) = srv
+                    .read_line_timeout(Duration::from_secs(1), DEFAULT_MAX_FRAME_BYTES)
+                    .expect("srv read")
+                else {
+                    // Drain the 0-byte liveness probe connection from the second bind_exclusive!
+                    continue;
+                };
+                assert_eq!(line, "{\"ping\":1}\n");
+                srv.write_frame_timeout("{\"pong\":1}", Duration::from_secs(1))
+                    .expect("srv write");
+                break;
+            }
         });
 
         let mut cli =
