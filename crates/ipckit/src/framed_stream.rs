@@ -82,6 +82,8 @@ pub struct LocalFrameListener {
     listener: std::os::unix::net::UnixListener,
     #[cfg(unix)]
     cleanup_path: std::path::PathBuf,
+    #[cfg(unix)]
+    lock_guard: Option<crate::unix::SocketLockGuard>,
 }
 
 impl LocalFrameListener {
@@ -125,13 +127,14 @@ impl LocalFrameListener {
 
         #[cfg(unix)]
         {
-            let (listener, bound_path) = crate::unix::bind_exclusive(&resolved)
+            let (listener, bound_path, lock_guard) = crate::unix::bind_exclusive_locked(&resolved)
                 .map_err(|e| IpcError::from_endpoint_io(&resolved, e))?;
             let actual = bound_path.to_string_lossy().into_owned();
             Ok(Self {
                 endpoint: actual,
                 listener,
                 cleanup_path: bound_path,
+                lock_guard,
             })
         }
     }
@@ -223,6 +226,9 @@ impl LocalFrameListener {
 impl Drop for LocalFrameListener {
     fn drop(&mut self) {
         let _ = std::fs::remove_file(&self.cleanup_path);
+        if let Some(guard) = self.lock_guard.take() {
+            guard.cleanup_and_unlock();
+        }
     }
 }
 
@@ -676,6 +682,8 @@ impl NonBlockingFrameClient {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(not(windows))]
+    use std::collections::VecDeque;
     use std::sync::atomic::AtomicUsize;
     use std::time::Instant;
 
@@ -865,25 +873,20 @@ mod tests {
             "expected AlreadyExists / AddrInUse, got: {err:?}"
         );
 
-        // Primary listener must STILL accept client connections cleanly afterwards!
+        // Primary listener must STILL accept client connections cleanly afterwards
+        // with zero phantom probe connections in its accept queue!
         let ep_client = primary.endpoint().to_string();
         let server_thread = std::thread::spawn(move || {
-            loop {
-                let mut srv = primary
-                    .accept_timeout(Duration::from_secs(2))
-                    .expect("primary accept");
-                let Some(line) = srv
-                    .read_line_timeout(Duration::from_secs(1), DEFAULT_MAX_FRAME_BYTES)
-                    .expect("srv read")
-                else {
-                    // Drain the 0-byte liveness probe connection from the second bind_exclusive!
-                    continue;
-                };
-                assert_eq!(line, "{\"ping\":1}\n");
-                srv.write_frame_timeout("{\"pong\":1}", Duration::from_secs(1))
-                    .expect("srv write");
-                break;
-            }
+            let mut srv = primary
+                .accept_timeout(Duration::from_secs(2))
+                .expect("primary accept");
+            let line = srv
+                .read_line_timeout(Duration::from_secs(1), DEFAULT_MAX_FRAME_BYTES)
+                .expect("srv read")
+                .expect("srv line");
+            assert_eq!(line, "{\"ping\":1}\n");
+            srv.write_frame_timeout("{\"pong\":1}", Duration::from_secs(1))
+                .expect("srv write");
         });
 
         let mut cli =

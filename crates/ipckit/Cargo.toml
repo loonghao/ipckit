@@ -27,7 +27,6 @@ backend-interprocess = ["interprocess"]
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
-bytes.workspace = true
 parking_lot.workspace = true
 crossbeam-channel.workspace = true
 tracing.workspace = true

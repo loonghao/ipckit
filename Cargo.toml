@@ -14,7 +14,6 @@ authors = ["Hal <hal.long@outlook.com>"]
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "2.0"
-bytes = "1.9"
 parking_lot = "0.12"
 crossbeam-channel = "0.5"
 

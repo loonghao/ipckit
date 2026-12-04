@@ -6,16 +6,34 @@ use crate::endpoint::shorten_unix_socket_path;
 use crate::error::{IpcError, Result};
 use std::io::{self, Read, Write};
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::{DirBuilderExt, FileTypeExt};
+use std::os::unix::fs::{DirBuilderExt, FileTypeExt, MetadataExt, OpenOptionsExt};
 use std::os::unix::io::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+/// Exclusive advisory `flock` guard held alongside a bound Unix domain socket
+/// so concurrent `bind_exclusive` calls fail immediately with `AddrInUse`
+/// without injecting probe connections into the live listener's accept queue.
+pub struct SocketLockGuard {
+    file: std::fs::File,
+    lock_path: PathBuf,
+}
+
+impl SocketLockGuard {
+    /// Unlink the sidecar `.lock` file while still holding the exclusive `flock`
+    /// and then close the descriptor.
+    pub fn cleanup_and_unlock(self) {
+        let _ = std::fs::remove_file(&self.lock_path);
+        drop(self.file);
+    }
+}
+
 /// Unix Domain Socket server
 pub struct UnixSocketServer {
     listener: UnixListener,
     path: PathBuf,
+    lock_guard: Option<SocketLockGuard>,
 }
 
 /// Unix Domain Socket client connection
@@ -43,7 +61,11 @@ impl UnixSocketServer {
             _ => IpcError::Io(e),
         })?;
 
-        Ok(Self { listener, path })
+        Ok(Self {
+            listener,
+            path,
+            lock_guard: None,
+        })
     }
 
     /// Accept a new connection
@@ -74,11 +96,12 @@ impl UnixSocketServer {
     ///     inode and binds cleanly.
     pub fn bind_exclusive<P: AsRef<Path>>(path: P) -> Result<Self> {
         let raw_path = path.as_ref();
-        let (listener, bound_path) = bind_exclusive(raw_path)
+        let (listener, bound_path, lock_guard) = bind_exclusive_locked(raw_path)
             .map_err(|e| IpcError::from_endpoint_io(&raw_path.display().to_string(), e))?;
         Ok(Self {
             listener,
             path: bound_path,
+            lock_guard,
         })
     }
 
@@ -93,6 +116,9 @@ impl UnixSocketServer {
 impl Drop for UnixSocketServer {
     fn drop(&mut self) {
         let _ = std::fs::remove_file(&self.path);
+        if let Some(guard) = self.lock_guard.take() {
+            guard.cleanup_and_unlock();
+        }
     }
 }
 
@@ -330,14 +356,68 @@ pub fn connect_timeout<P: AsRef<Path>>(path: P, timeout: Duration) -> io::Result
     Ok(UnixStream::from(owned_fd))
 }
 
-/// Bind an exclusive Unix domain socket listener safely:
-/// - Creates missing parent directories with mode `0700`.
-/// - Probes existing socket paths via `connect_timeout(path, 50 ms)`:
-///   - Live server (`Ok` or `TimedOut` on full backlog) -> returns
-///     `io::ErrorKind::AddrInUse` **without** deleting the live socket file!
-///   - Stale socket (`ConnectionRefused` / `NotFound`) -> unlinks the stale
-///     socket file and binds cleanly.
-pub fn bind_exclusive<P: AsRef<Path>>(path: P) -> io::Result<(UnixListener, PathBuf)> {
+fn lock_path_for(socket_path: &Path) -> PathBuf {
+    let mut os = socket_path.as_os_str().to_os_string();
+    os.push(".lock");
+    PathBuf::from(os)
+}
+
+fn acquire_socket_lock(socket_path: &Path) -> io::Result<Option<SocketLockGuard>> {
+    let lock_path = lock_path_for(socket_path);
+    for _ in 0..4 {
+        let file = match std::fs::OpenOptions::new()
+            .create(true)
+            .read(true)
+            .write(true)
+            .mode(0o600)
+            .open(&lock_path)
+        {
+            Ok(f) => f,
+            // Fall back to connect-probing if the parent directory is read-only.
+            Err(err)
+                if err.kind() == io::ErrorKind::PermissionDenied
+                    || err.raw_os_error() == Some(libc::EROFS) =>
+            {
+                return Ok(None);
+            }
+            Err(err) => return Err(err),
+        };
+
+        let rc = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
+        if rc != 0 {
+            let err = io::Error::last_os_error();
+            if err.raw_os_error() == Some(libc::EWOULDBLOCK)
+                || err.raw_os_error() == Some(libc::EAGAIN)
+            {
+                return Err(io::Error::new(
+                    io::ErrorKind::AddrInUse,
+                    format!(
+                        "unix socket already bound by a live listener: {}",
+                        socket_path.display()
+                    ),
+                ));
+            }
+            return Err(err);
+        }
+
+        let fd_meta = file.metadata()?;
+        match std::fs::metadata(&lock_path) {
+            Ok(path_meta)
+                if fd_meta.dev() == path_meta.dev() && fd_meta.ino() == path_meta.ino() =>
+            {
+                return Ok(Some(SocketLockGuard { file, lock_path }));
+            }
+            Ok(_) | Err(_) => continue,
+        }
+    }
+    Ok(None)
+}
+
+/// Bind an exclusive Unix domain socket listener safely and return its sidecar
+/// advisory `flock` guard alongside `(UnixListener, PathBuf)`.
+pub fn bind_exclusive_locked<P: AsRef<Path>>(
+    path: P,
+) -> io::Result<(UnixListener, PathBuf, Option<SocketLockGuard>)> {
     let short_path = shorten_unix_socket_path(path.as_ref());
 
     if let Some(parent) = short_path.parent() {
@@ -359,9 +439,31 @@ pub fn bind_exclusive<P: AsRef<Path>>(path: P) -> io::Result<(UnixListener, Path
                 ),
             ));
         }
+    }
+
+    // Acquire non-blocking advisory flock first so live ipckit listeners reject
+    // concurrent `bind_exclusive` calls without queuing phantom probe sockets.
+    let lock_guard = acquire_socket_lock(&short_path)?;
+
+    if let Ok(meta) = std::fs::symlink_metadata(&short_path) {
+        if !meta.file_type().is_socket() {
+            if let Some(guard) = lock_guard {
+                guard.cleanup_and_unlock();
+            }
+            return Err(io::Error::new(
+                io::ErrorKind::AddrInUse,
+                format!(
+                    "refusing to unlink non-socket file at {}",
+                    short_path.display()
+                ),
+            ));
+        }
 
         match connect_timeout(&short_path, Duration::from_millis(50)) {
             Ok(_live_peer) => {
+                if let Some(guard) = lock_guard {
+                    guard.cleanup_and_unlock();
+                }
                 return Err(io::Error::new(
                     io::ErrorKind::AddrInUse,
                     format!(
@@ -371,6 +473,9 @@ pub fn bind_exclusive<P: AsRef<Path>>(path: P) -> io::Result<(UnixListener, Path
                 ));
             }
             Err(err) if err.kind() == io::ErrorKind::TimedOut => {
+                if let Some(guard) = lock_guard {
+                    guard.cleanup_and_unlock();
+                }
                 return Err(io::Error::new(
                     io::ErrorKind::AddrInUse,
                     format!(
@@ -385,11 +490,38 @@ pub fn bind_exclusive<P: AsRef<Path>>(path: P) -> io::Result<(UnixListener, Path
             {
                 let _ = std::fs::remove_file(&short_path);
             }
-            Err(err) => return Err(err),
+            Err(err) => {
+                if let Some(guard) = lock_guard {
+                    guard.cleanup_and_unlock();
+                }
+                return Err(err);
+            }
         }
     }
 
-    let listener = UnixListener::bind(&short_path)?;
+    match UnixListener::bind(&short_path) {
+        Ok(listener) => Ok((listener, short_path, lock_guard)),
+        Err(err) => {
+            if let Some(guard) = lock_guard {
+                guard.cleanup_and_unlock();
+            }
+            Err(err)
+        }
+    }
+}
+
+/// Bind an exclusive Unix domain socket listener safely:
+/// - Creates missing parent directories with mode `0700`.
+/// - Probes existing socket paths via `connect_timeout(path, 50 ms)`:
+///   - Live server (`Ok` or `TimedOut` on full backlog) -> returns
+///     `io::ErrorKind::AddrInUse` **without** deleting the live socket file!
+///   - Stale socket (`ConnectionRefused` / `NotFound`) -> unlinks the stale
+///     socket file and binds cleanly.
+pub fn bind_exclusive<P: AsRef<Path>>(path: P) -> io::Result<(UnixListener, PathBuf)> {
+    let (listener, short_path, lock_guard) = bind_exclusive_locked(path)?;
+    if let Some(guard) = lock_guard {
+        guard.cleanup_and_unlock();
+    }
     Ok((listener, short_path))
 }
 
