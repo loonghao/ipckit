@@ -2,14 +2,14 @@
 //!
 //! Most DCC and game-engine host APIs are **UI / main-thread pinned** — calling
 //! them from a worker thread either throws or causes a segfault.  This module
-//! adds a first-class `ThreadAffinity` concept to the [`TaskManager`] ecosystem
+//! adds a first-class `ThreadAffinity` concept to the [`crate::TaskManager`] ecosystem
 //! and a cooperative [`MainThreadPump`] so the host can drain the main-thread
 //! work queue from its own idle callback.
 //!
 //! # Design
 //!
 //! - Yield points are **cooperative**: a task must periodically check
-//!   [`TaskHandle::is_cancelled`] or simply complete quickly.  There is no
+//!   [`crate::TaskHandle::is_cancelled`] or simply complete quickly.  There is no
 //!   pre-emption, mirroring the Go scheduler and Unity's `EditorApplication`.
 //! - [`MainThreadPump::pump`] drains work items up to a wall-clock `budget`
 //!   — it never blocks longer than that, keeping the host's frame rate intact.
@@ -62,7 +62,7 @@ use std::time::{Duration, Instant};
 /// Controls which thread a task must execute on.
 ///
 /// Attach to a [`TaskBuilder`](crate::TaskBuilder) via
-/// [`TaskBuilder::affinity`]:
+/// [`crate::TaskBuilder::affinity`]:
 ///
 /// ```rust
 /// use ipckit::{TaskBuilder, ThreadAffinity};

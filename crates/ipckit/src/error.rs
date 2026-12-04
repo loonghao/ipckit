@@ -93,6 +93,26 @@ impl IpcError {
         matches!(self, Self::Timeout)
             || matches!(self, Self::Io(e) if e.kind() == io::ErrorKind::TimedOut)
     }
+
+    /// Check if this error indicates an endpoint/address is already in use
+    pub fn is_addr_in_use(&self) -> bool {
+        matches!(self, Self::AlreadyExists(_))
+            || matches!(self, Self::Io(e) if e.kind() == io::ErrorKind::AddrInUse)
+    }
+
+    /// Convert an `io::Error` paired with an endpoint name into a rich `IpcError`.
+    pub(crate) fn from_endpoint_io(endpoint: &str, err: io::Error) -> Self {
+        match err.kind() {
+            io::ErrorKind::AddrInUse | io::ErrorKind::AlreadyExists => {
+                Self::AlreadyExists(endpoint.to_string())
+            }
+            io::ErrorKind::NotFound => Self::NotFound(endpoint.to_string()),
+            io::ErrorKind::PermissionDenied => Self::PermissionDenied(endpoint.to_string()),
+            io::ErrorKind::TimedOut => Self::Timeout,
+            io::ErrorKind::WouldBlock => Self::WouldBlock,
+            _ => Self::Io(err),
+        }
+    }
 }
 
 #[cfg(feature = "python-bindings")]

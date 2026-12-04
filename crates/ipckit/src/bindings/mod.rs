@@ -20,6 +20,7 @@ mod api_server;
 mod channel;
 mod cli_bridge;
 mod event_stream;
+mod framed_stream;
 mod graceful;
 mod json_utils;
 mod metrics;
@@ -36,6 +37,10 @@ pub use cli_bridge::{
 };
 pub use event_stream::{
     PyEvent, PyEventBus, PyEventBusConfig, PyEventFilter, PyEventPublisher, PyEventSubscriber,
+};
+pub use framed_stream::{
+    expand_tilde_safe, resolve_local_endpoint, PyLocalFrameListener, PyLocalFrameStream,
+    PyNonBlockingFrameClient,
 };
 pub use graceful::{PyGracefulIpcChannel, PyGracefulNamedPipe};
 pub use json_utils::{
@@ -66,6 +71,13 @@ pub fn ipckit_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // Local socket classes (Issue #18: Socket Server)
     m.add_class::<PyLocalSocketListener>()?;
     m.add_class::<PyLocalSocketStream>()?;
+
+    // Bounded-timeout framed IPC & container-safe endpoint helpers
+    m.add_class::<PyLocalFrameListener>()?;
+    m.add_class::<PyLocalFrameStream>()?;
+    m.add_class::<PyNonBlockingFrameClient>()?;
+    m.add_function(wrap_pyfunction!(resolve_local_endpoint, m)?)?;
+    m.add_function(wrap_pyfunction!(expand_tilde_safe, m)?)?;
 
     // Graceful shutdown classes
     m.add_class::<PyGracefulNamedPipe>()?;

@@ -89,7 +89,7 @@ pub struct ResourceLinkInfo {
     pub key: String,
     /// Total segment size (header + payload).
     pub len: usize,
-    /// Payload length (segment len − [`HEADER_SIZE`]).
+    /// Payload length (segment len − `HEADER_SIZE`).
     pub payload_len: usize,
     /// Resource kind.
     pub kind: ResourceKind,
@@ -180,7 +180,7 @@ impl ResourceLink {
     /// Create a **new** shared-memory segment and acquire the first reference.
     ///
     /// The segment stores `payload_size` bytes of user data *after* the
-    /// [`HEADER_SIZE`]-byte header, so the actual OS allocation is
+    /// `HEADER_SIZE`-byte header, so the actual OS allocation is
     /// `payload_size + HEADER_SIZE`.
     pub fn create(
         key: &str,

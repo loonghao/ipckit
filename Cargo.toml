@@ -26,10 +26,10 @@ interprocess = { version = "2", features = ["tokio"] }
 
 # Platform-specific
 libc = "0.2"
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Pipes", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Memory"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Pipes", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Memory", "Win32_System_Threading"] }
 
-# Python bindings
-pyo3 = { version = "0.29", features = ["multiple-pymethods"] }
+# Python bindings (pinned to 0.28 for Python 3.7 compatibility)
+pyo3 = { version = "0.28", features = ["multiple-pymethods"] }
 
 # Logging
 tracing = "0.1"

@@ -68,6 +68,8 @@ def main() -> int:
                 continue
             if "__pycache__" in file_path.parts:
                 continue
+            if file_path.suffix.lower() in (".so", ".pyd", ".dylib", ".dll", ".pyc", ".pyo"):
+                continue
             arcname = file_path.relative_to(PYTHON_ROOT).as_posix()
             wf.write(str(file_path), arcname)
 
