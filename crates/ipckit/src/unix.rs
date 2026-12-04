@@ -367,6 +367,7 @@ fn acquire_socket_lock(socket_path: &Path) -> io::Result<Option<SocketLockGuard>
     for _ in 0..4 {
         let file = match std::fs::OpenOptions::new()
             .create(true)
+            .truncate(false)
             .read(true)
             .write(true)
             .mode(0o600)
