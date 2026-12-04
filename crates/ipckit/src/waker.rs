@@ -349,6 +349,7 @@ impl<C> WakeableChannel for WakeableWrapper<C> {
 mod tests {
     use super::*;
     use std::sync::atomic::AtomicUsize;
+    #[cfg(feature = "async")]
     use std::time::Duration;
 
     #[test]

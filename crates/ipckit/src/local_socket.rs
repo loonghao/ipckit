@@ -506,6 +506,16 @@ pub mod async_socket {
 #[cfg(all(feature = "async", feature = "backend-interprocess"))]
 pub use async_socket::{AsyncLocalSocketListener, AsyncLocalSocketStream};
 
+// Re-export hardened endpoint and bounded-timeout framed stream primitives
+pub use crate::endpoint::{
+    expand_tilde_safe, resolve_local_endpoint, shorten_unix_socket_path, SUN_PATH_SAFE_MAX_BYTES,
+};
+pub use crate::framed_stream::{
+    FrameTransport, LocalFrameListener, LocalFrameStream, NonBlockingFrameClient,
+    NonBlockingFrameClientConfig, DEFAULT_CONNECT_TIMEOUT, DEFAULT_MAX_FRAME_BYTES,
+    DEFAULT_QUEUE_CAPACITY, DEFAULT_WRITE_TIMEOUT,
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

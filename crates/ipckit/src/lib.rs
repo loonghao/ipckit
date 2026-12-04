@@ -36,9 +36,11 @@
 pub mod api_server;
 pub mod channel;
 pub mod cli_bridge;
+pub mod endpoint;
 pub mod error;
 pub mod event_stream;
 pub mod file_channel;
+pub mod framed_stream;
 pub mod graceful;
 pub mod local_socket;
 pub mod metrics;
@@ -63,12 +65,20 @@ pub mod windows;
 
 // Re-exports
 pub use channel::{IpcChannel, IpcReceiver, IpcSender};
+pub use endpoint::{
+    expand_tilde_safe, resolve_local_endpoint, shorten_unix_socket_path, SUN_PATH_SAFE_MAX_BYTES,
+};
 pub use error::{IpcError, Result};
 pub use event_stream::{
     event_types, Event, EventBus, EventBusConfig, EventFilter, EventPublisher, EventSubscriber,
     McpProgressPayload,
 };
 pub use file_channel::{FileChannel, FileMessage, MessageType as FileMessageType};
+pub use framed_stream::{
+    FrameTransport, LocalFrameListener, LocalFrameStream, NonBlockingFrameClient,
+    NonBlockingFrameClientConfig, DEFAULT_CONNECT_TIMEOUT, DEFAULT_MAX_FRAME_BYTES,
+    DEFAULT_QUEUE_CAPACITY, DEFAULT_WRITE_TIMEOUT,
+};
 pub use graceful::{
     GracefulChannel, GracefulIpcChannel, GracefulNamedPipe, GracefulWrapper, OperationGuard,
     ReentrantDispatch, ShutdownState,

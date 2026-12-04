@@ -17,6 +17,3 @@ syn = { version = "3", features = ["full", "extra-traits"] }
 quote = "1"
 proc-macro2 = "1"
 darling = "0.24"
-
-[dev-dependencies]
-ipckit = { path = "../ipckit" }

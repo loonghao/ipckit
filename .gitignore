@@ -57,6 +57,7 @@ Thumbs.db
 
 # IPC test files
 *.lock
+!vx.lock
 .channel_info
 backend_to_frontend.json
 frontend_to_backend.json

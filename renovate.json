@@ -5,6 +5,34 @@
   ],
   "packageRules": [
     {
+      "matchManagers": ["cargo"],
+      "groupName": "rust dependencies",
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true,
+      "automergeType": "pr"
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "groupName": "github actions",
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true,
+      "automergeType": "pr"
+    },
+    {
+      "matchManagers": ["pep621"],
+      "groupName": "python dependencies",
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true,
+      "automergeType": "pr"
+    },
+    {
+      "matchManagers": ["pre-commit"],
+      "groupName": "pre-commit hooks",
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true,
+      "automergeType": "pr"
+    },
+    {
       "description": "Python 3.7 support pins pyo3 to 0.28; pyo3 0.29 dropped Python 3.7",
       "matchPackageNames": ["pyo3"],
       "enabled": false

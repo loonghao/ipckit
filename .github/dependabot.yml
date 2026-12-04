@@ -17,6 +17,10 @@ updates:
       rust-dependencies:
         patterns:
           - "*"
+    ignore:
+      # Python 3.7 support pins pyo3 to 0.28; pyo3 0.29+ dropped Python 3.7
+      - dependency-name: "pyo3"
+        versions: [">= 0.29.0"]
 
   # Python dependencies
   - package-ecosystem: "pip"

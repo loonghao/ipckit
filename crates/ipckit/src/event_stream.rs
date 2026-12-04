@@ -226,7 +226,7 @@ pub mod event_types {
     // MCP (Model Context Protocol) – mirrors `notifications/progress`
     /// MCP-aligned progress notification event.
     ///
-    /// The event body is an [`McpProgressPayload`] serialised as JSON so it can
+    /// The event body is an [`super::McpProgressPayload`] serialised as JSON so it can
     /// be forwarded verbatim to any MCP gateway without a translation layer.
     pub const MCP_PROGRESS: &str = "mcp.notifications.progress";
 }

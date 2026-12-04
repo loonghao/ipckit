@@ -2567,3 +2567,103 @@ class TaskManager:
     def cleanup(self) -> None:
         """Cleanup expired tasks."""
         ...
+
+# Bounded-timeout local framed IPC & container-safe endpoint helpers
+
+def expand_tilde_safe(path: str) -> str:
+    """Expand a leading ``~`` or ``~/`` safely even in rootless containers where
+    ``HOME`` and ``USERPROFILE`` are unset.
+    """
+    ...
+
+def resolve_local_endpoint(
+    default_endpoint: str,
+    env_override: str | None = None,
+) -> str:
+    """Resolve a local IPC endpoint with optional environment variable override,
+    container-safe ``~/`` expansion, and Unix ``sun_path`` length bounding.
+
+    Args:
+        default_endpoint: Platform default pipe or socket path.
+        env_override: Optional environment variable name whose non-empty value
+            overrides ``default_endpoint``.
+    """
+    ...
+
+class LocalFrameListener:
+    """Cross-platform bounded-timeout local IPC listener with exclusive bind."""
+
+    def __init__(self, endpoint: str, exclusive: bool = True) -> None: ...
+    @staticmethod
+    def bind(endpoint: str) -> LocalFrameListener: ...
+    @staticmethod
+    def bind_exclusive(endpoint: str) -> LocalFrameListener: ...
+    @property
+    def endpoint(self) -> str: ...
+    def accept(self) -> LocalFrameStream: ...
+    def accept_timeout(self, timeout_ms: int) -> LocalFrameStream: ...
+    def close(self) -> None: ...
+    def __enter__(self) -> LocalFrameListener: ...
+    def __exit__(
+        self,
+        _exc_type: Any = None,
+        _exc_val: Any = None,
+        _exc_tb: Any = None,
+    ) -> bool: ...
+
+class LocalFrameStream:
+    """Cross-platform bounded-timeout byte and newline-delimited frame stream."""
+
+    @staticmethod
+    def connect(
+        endpoint: str,
+        connect_timeout_ms: int | None = None,
+    ) -> LocalFrameStream: ...
+    @staticmethod
+    def connect_timeout(endpoint: str, timeout_ms: int) -> LocalFrameStream: ...
+    @property
+    def endpoint(self) -> str: ...
+    def write_all_timeout(self, data: bytes, timeout_ms: int = 100) -> None: ...
+    def write_frame_timeout(self, frame: str, timeout_ms: int = 100) -> None: ...
+    def read_line_timeout(
+        self,
+        timeout_ms: int,
+        max_bytes: int = 262144,
+    ) -> str | None: ...
+    def close(self) -> None: ...
+    def __enter__(self) -> LocalFrameStream: ...
+    def __exit__(
+        self,
+        _exc_type: Any = None,
+        _exc_val: Any = None,
+        _exc_tb: Any = None,
+    ) -> bool: ...
+
+class NonBlockingFrameClient:
+    """Reusable zero-crash, non-blocking JSONL / line-framed IPC client."""
+
+    @staticmethod
+    def noop() -> NonBlockingFrameClient: ...
+    @staticmethod
+    def try_connect(
+        endpoint: str,
+        connect_timeout_ms: int | None = None,
+        queue_capacity: int = 256,
+        max_frame_bytes: int = 262144,
+    ) -> NonBlockingFrameClient: ...
+    @property
+    def is_connected(self) -> bool: ...
+    @property
+    def endpoint(self) -> str | None: ...
+    def emit_line(self, frame: str) -> bool: ...
+    def emit_json(self, obj: Any) -> bool: ...
+    def request_line(self, frame: str, timeout_ms: int = 15) -> str | None: ...
+    def close(self) -> None: ...
+    def __enter__(self) -> NonBlockingFrameClient: ...
+    def __exit__(
+        self,
+        _exc_type: Any = None,
+        _exc_val: Any = None,
+        _exc_tb: Any = None,
+    ) -> bool: ...
+
