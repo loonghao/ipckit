@@ -4,27 +4,64 @@ updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+      time: "04:00"
+      timezone: "Asia/Shanghai"
+    open-pull-requests-limit: 1
+    rebase-strategy: "disabled"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
 
   # Rust dependencies
   - package-ecosystem: "cargo"
     directory: "/"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+      time: "04:00"
+      timezone: "Asia/Shanghai"
+    open-pull-requests-limit: 1
+    rebase-strategy: "disabled"
     groups:
       rust-dependencies:
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"
     ignore:
       # Python 3.7 support pins pyo3 to 0.28; pyo3 0.29+ dropped Python 3.7
       - dependency-name: "pyo3"
         versions: [">= 0.29.0"]
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
 
   # Python dependencies
   - package-ecosystem: "pip"
     directory: "/"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+      time: "04:00"
+      timezone: "Asia/Shanghai"
+    open-pull-requests-limit: 1
+    rebase-strategy: "disabled"
+    groups:
+      python-dependencies:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
