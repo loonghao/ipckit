@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.13](https://github.com/loonghao/ipckit/compare/ipckit-v0.1.12...ipckit-v0.1.13) (2026-12-05)
+
+
+### Features
+
+* **ipc:** add hardened bounded-timeout framed streams, container-safe endpoints, and vx + just toolchain ([#115](https://github.com/loonghao/ipckit/issues/115)) ([f3d9ff7](https://github.com/loonghao/ipckit/commit/f3d9ff7ba447465aae79de827228d91feedb281b))
+
+
+### Bug Fixes
+
+* **deps:** update rust dependencies ([#119](https://github.com/loonghao/ipckit/issues/119)) ([3f12d9d](https://github.com/loonghao/ipckit/commit/3f12d9d2b915c2e09ceb3aea46b36d0a5ce6e2f6))
+
 ## [0.1.12](https://github.com/loonghao/ipckit/compare/ipckit-v0.1.11...ipckit-v0.1.12) (2026-08-16)
 
 
