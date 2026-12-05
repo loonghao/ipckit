@@ -38,8 +38,8 @@
       "enabled": false
     },
     {
-      "description": "Renovate mis-detects workflow version strings (python-version, runs-on) as dependencies; Python 3.7 support pins these runner images",
-      "matchPackageNames": ["python", "ubuntu", "windows"],
+      "description": "Renovate mis-detects workflow version strings (python-version, runs-on) as dependencies; Python 3.7 support pins these runner images and actions/python-versions",
+      "matchPackageNames": ["python", "actions/python-versions", "ubuntu", "windows"],
       "enabled": false
     }
   ]
