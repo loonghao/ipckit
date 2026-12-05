@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.14](https://github.com/loonghao/ipckit/compare/ipckit-v0.1.13...ipckit-v0.1.14) (2026-12-05)
+
+
+### Bug Fixes
+
+* restore Python 3.7 version pins in wheel/contract workflows and block actions/python-versions in Renovate ([#122](https://github.com/loonghao/ipckit/issues/122)) ([ed2af35](https://github.com/loonghao/ipckit/commit/ed2af350315eb12854f4bf6ff72b83e79416a731))
+
 ## [0.1.13](https://github.com/loonghao/ipckit/compare/ipckit-v0.1.12...ipckit-v0.1.13) (2026-12-05)
 
 
